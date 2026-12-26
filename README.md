@@ -15,7 +15,7 @@ Each case counts equally in the median. [See per-input timings and resource use]
 Add the library to a Rust project with Cargo.
 
 ```sh
-cargo add --git https://github.com/3esmit/rust-radial-variance.git --branch codex/hash-compatibility-benchmarks radial-variance
+cargo add --git https://github.com/3esmit/rust-radial-variance.git --branch main radial-variance
 ```
 
 ```rust
