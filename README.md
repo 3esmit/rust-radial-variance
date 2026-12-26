@@ -4,7 +4,11 @@ Version 0.1.0
 
 OpenCV-style radial variance image hashing in Rust using 180 projection angles.
 
-[**Benchmark results**](#performance) · **5.70× to 15.62× speedup** over the reference across 5 inputs. Rust used **82.45% to 93.60% less time** per call. All 5 outputs matched.
+| Reference | Median time saved | Speedup range | Rust faster | Exact matches |
+| --- | ---: | ---: | ---: | ---: |
+| OpenCV 5.1.0 IPP AVX2 | **85.35%** | 5.70×–15.62× | 5/5 | 5/5 |
+
+Each case counts equally in the median. [See per-input timings and resource use](#performance).
 
 ## Usage
 
@@ -32,7 +36,7 @@ The Gaussian filter stores at most seven intermediate rows. Projection offsets u
 
 ## Performance
 
-Times are medians per call. **Time vs. reference** shows the percentage of time saved or added. **Speedup** is reference time divided by Rust time. Values above 1× favor Rust.
+Times are medians per call. Time saved is the difference between the reference and Rust times divided by the reference time. Speedup is the reference time divided by the Rust time. Values above 1× favor Rust.
 
 ### `hash` vs. OpenCV 5.1.0 IPP AVX2
 
