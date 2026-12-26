@@ -1,21 +1,25 @@
-# perceptual-radial-variance
+# radial-variance
+
+Version 0.1.0
 
 OpenCV-style radial variance image hashing in Rust using 180 projection angles.
+
+[**Benchmark results**](#performance) · **5.70× to 15.62× speedup** over the reference across 5 inputs. Rust used **82.45% to 93.60% less time** per call. All 5 outputs matched.
 
 ## Usage
 
 Add the library to a Rust project with Cargo.
 
 ```sh
-cargo add --git https://github.com/3esmit/perceptual-radial-variance.git perceptual-radial-variance
+cargo add --git https://github.com/3esmit/rust-radial-variance.git --branch codex/hash-compatibility-benchmarks radial-variance
 ```
 
 ```rust
-use perceptual_radial_variance::Rgb;
+use radial_variance::Rgb;
 
 let rgb = vec![127; 64 * 64 * 3];
 let image = Rgb { width: 64, height: 64, pixels: &rgb };
-let signature = perceptual_radial_variance::hash(&image).unwrap();
+let signature = radial_variance::hash(&image).unwrap();
 ```
 
 Pass one decoded `Rgb` image with each dimension between 1 and 1024 pixels. Supply exactly `width * height * 3` bytes of packed RGB8 in row-major order, with orientation already applied.
@@ -26,33 +30,32 @@ The algorithm smooths grayscale pixels with a Gaussian filter at sigma 1, measur
 
 The Gaussian filter stores at most seven intermediate rows. Projection offsets use one reusable 2 KiB array per call. The implementation selects AVX2 at runtime on supported x86-64 processors and uses portable Rust elsewhere.
 
-## Implementation notes
+## Performance
 
-Rust computes the cosine coefficients side by side while preserving the order of all 180 additions per frequency. It follows the reference’s reflection about the vertical center coordinate on both axes, including rectangular inputs. Using separate horizontal and vertical centers can change the signature.
+Times are medians per call. **Time vs. reference** shows the percentage of time saved or added. **Speedup** is reference time divided by Rust time. Values above 1× favor Rust.
 
-### Lossless index storage
+### `hash` vs. OpenCV 5.1.0 IPP AVX2
 
-An index can store each 80-digit hexadecimal value as 40 bytes, halving the payload. Keep the original byte order and restore leading zeros when formatting the string. Round-trip checks recovered every tested value. This is an optional storage format. The public API and hashing cost are unchanged.
+| Input | Time vs. reference | Speedup | Rust (µs) | Reference (µs) |
+| --- | ---: | ---: | ---: | ---: |
+| 64×64 noise | **85.29% less** | 6.80× | 28.071 | 190.844 |
+| 512×512 noise | **88.03% less** | 8.35× | 469.284 | 3,920.246 |
+| 512×512 pattern | **85.35% less** | 6.83× | 461.645 | 3,151.227 |
+| 640×480 noise | **93.60% less** | 15.62× | 496.467 | 7,755.778 |
+| 1024×1024 noise | **82.45% less** | 5.70× | 1,598.175 | 9,105.254 |
 
-## Performance and resource use
+<details>
+<summary>hash — latency, throughput, CPU, memory, allocations and I/O</summary>
 
-The v7 run checked all 5 cases below against freshly executed references and the v6 outputs. The v6 column gives the earlier Rust median for the same input. The two runs were independent, so changes between releases also reflect machine load.
+Each row uses 51 warm Rust calls and 21 reference calls. CPU is mean process time per call. Peak RSS includes the input, libraries and runtime. PSS counts a proportional share of resident pages. VM includes virtual reservations.
 
-Tests used Rust 1.90.0 in release mode on Linux x86-64 with an Intel Xeon Platinum 8370C. Each process ran on one logical CPU. Different cases could run concurrently. Times are per call. Noise uses NumPy 2.3.5 with a fresh default_rng(51979) for each RGB size. The pattern combines gradients, XOR and products of pixel coordinates. RGB to BGR conversion occurs before the OpenCV timer. Rust returns hexadecimal strings. The reference timing excludes conversion to hexadecimal.
-
-CPU is mean process time per call. Peak RSS includes the input, libraries and runtime. PSS counts a proportional share of resident pages. VM includes virtual reservations. Rust used one thread.
-
-### `hash` and OpenCV 5.1.0 IPP AVX2
-
-All 5 outputs matched. Rust had a lower median in 5 of 5 cases. Each row uses 51 warm Rust calls and 21 reference calls. A ratio above 1 favors Rust.
-
-| Input | v6 µs | v7 µs | v7 p95 µs | Ref µs | Ref p95 µs | Ref / Rust | Calls/s |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 64×64 noise | 28.15 | 28.07 | 194.0 | 190.8 | 2331.3 | 6.799× | 35,624 |
-| 512×512 noise | 395.8 | 469.3 | 842.1 | 3920.2 | 6917.7 | 8.354× | 2130.9 |
-| 512×512 pattern | 383.6 | 461.6 | 796.1 | 3151.2 | 6252.3 | 6.826× | 2166.2 |
-| 640×480 noise | 452.1 | 496.5 | 679.4 | 7755.8 | 13,326 | 15.622× | 2014.2 |
-| 1024×1024 noise | 1413.6 | 1598.2 | 2391.6 | 9105.3 | 22,765 | 5.697× | 625.7 |
+| Input | Rust p95 µs | Ref p95 µs | Rust calls/s |
+| --- | ---: | ---: | ---: |
+| 64×64 noise | 194.0 | 2331.3 | 35,624 |
+| 512×512 noise | 842.1 | 6917.7 | 2130.9 |
+| 512×512 pattern | 796.1 | 6252.3 | 2166.2 |
+| 640×480 noise | 679.4 | 13,326 | 2014.2 |
+| 1024×1024 noise | 2391.6 | 22,765 | 625.7 |
 
 | Input | CPU µs | Ref CPU µs | Peak RSS MiB | Ref RSS MiB | End PSS MiB | Peak VM MiB |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -61,9 +64,6 @@ All 5 outputs matched. Rust had a lower median in 5 of 5 cases. Each row uses 51
 | 512×512 pattern | 517.5 | 3810.8 | 3.27 | 42.70 | 2.54 | 8.47 |
 | 640×480 noise | 662.0 | 7733.3 | 3.44 | 43.09 | 2.71 | 8.52 |
 | 1024×1024 noise | 1470.6 | 11,179 | 6.27 | 48.70 | 5.54 | 12.23 |
-
-<details>
-<summary>Rust allocations, throughput and operating system counters</summary>
 
 Each heap column is in bytes. The allocation counts separate new allocations and reallocations. Growth sums requests plus positive resize increments. Output is live heap held by the returned value.
 
@@ -125,11 +125,23 @@ Each row uses 21 warm calls. Match compares the complete output against the sele
 <details>
 <summary>Measurement method</summary>
 
-The Rust timer covers the public call on in-memory input after five warm-ups. It excludes startup, input loading, result checks and destruction. First call reports one cold measurement. A separate CPU batch includes result destruction. Calls/s is the reciprocal of the median. The p95 column uses nearest rank.
+Tests used Rust 1.90.0 in release mode on Linux x86-64 with an Intel Xeon Platinum 8370C. Each process used one logical CPU. Different inputs could run concurrently.
 
-A separate Rust executable records live heap bytes above the pre-call baseline. The input, stack space and allocator overhead are excluded. All 11 warm allocation checks agreed. Exact agreement applies to the cases and reference versions shown.
+Noise uses NumPy 2.3.5 with a fresh default_rng(51979) for each RGB size. The pattern combines gradients, XOR and products of pixel coordinates. RGB to BGR conversion occurs before the OpenCV timer. Rust returns hexadecimal strings. The reference timing excludes conversion to hexadecimal.
+
+The Rust timer covers the public call on in-memory input after five warm-ups. It excludes startup, input loading, result checks and destruction. The CPU batch includes result destruction. Calls/s is the reciprocal of the median. The p95 column uses nearest rank.
+
+A separate Rust executable measures live heap bytes above the pre-call baseline. Input, stack space and allocator overhead are excluded. All 11 warm allocation checks agreed. Exact agreement applies to the inputs and reference profiles shown.
 
 </details>
+
+## Implementation notes
+
+Rust computes the cosine coefficients side by side while preserving the order of all 180 additions per frequency. It follows the reference’s reflection about the vertical center coordinate on both axes, including rectangular inputs. Using separate horizontal and vertical centers can change the signature.
+
+### Lossless index storage
+
+An index can store each 80-digit hexadecimal value as 40 bytes, halving the payload. Keep the original byte order and restore leading zeros when formatting the string.
 
 ## Development
 
@@ -141,4 +153,4 @@ Run `cargo test --all-features` with Rust 1.90 or later.
 
 ## Origin and license
 
-Original Rust implementation at revision `cf2593cf24a7f5633393ce2afda87690086749eb`. See [AGPL-3.0-or-later](https://github.com/3esmit/perceptual-radial-variance/blob/7497381e349c8eb9bfc6f2980606d402c91ad033/LICENSE).
+This Rust implementation is licensed under [AGPL-3.0-or-later](https://github.com/3esmit/rust-radial-variance/blob/main/LICENSE).
