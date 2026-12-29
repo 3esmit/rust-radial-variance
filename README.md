@@ -34,6 +34,14 @@ The algorithm smooths grayscale pixels with a Gaussian filter at sigma 1, measur
 
 The Gaussian filter stores at most seven intermediate rows. Projection offsets use one reusable 2 KiB array per call. The implementation selects AVX2 at runtime on supported x86-64 processors and uses portable Rust elsewhere.
 
+## Release builds
+
+The [release workflow](.github/workflows/release.yml) builds and tests this package with Rust 1.90.0 on Linux and macOS (x86-64 and ARM64) and Windows (x86-64 MSVC). Pull requests and manual runs produce one archive per target in GitHub Actions.
+
+Every target uses the same generated `Cargo.lock` for a given run. Each archive contains the source tree and lockfile in `source/`, the library and its Rust dependencies in `lib/`, and the compiler details in `rustc.txt`. Prebuilt `.rlib` files require the matching target and Rust toolchain. To rebuild from source, run `cargo build --release --locked --all-features` in `source/`.
+
+Pushing a new tag matching the package version (for example, `v1.2.3` for version `1.2.3`) creates a draft GitHub release with all five archives and `SHA256SUMS` after all builds pass. Review the draft before publishing.
+
 ## Performance
 
 Times are medians per call. Time saved is the difference between the reference and Rust times divided by the reference time. Speedup is the reference time divided by the Rust time. Values above 1× favor Rust.
